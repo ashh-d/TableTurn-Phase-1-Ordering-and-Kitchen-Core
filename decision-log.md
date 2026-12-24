@@ -1,0 +1,1 @@
+set "FREELLMAPI_API_KEY=freellmapi-eed52fe485ac1ac2a8971a280e91a9723cb5917703d0f722"
