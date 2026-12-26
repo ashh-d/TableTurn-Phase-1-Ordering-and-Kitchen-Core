@@ -1,4 +1,4 @@
-PLATEFUL TABLETURN: FIRST SLICE DESIGN (v0.6)
+PLATEFUL TABLETURN: FIRST SLICE DESIGN (v0.7)
 LogicVeda Technologies · BRD LV/DEL/BRD/2026-242 v1.0 · For written approval by Ms. Lavanya Reddy, Operations Head.
 
 1. PURPOSE
@@ -38,6 +38,37 @@ The first slice (BRD sections 2–6) builds: Plateful and its 3 outlets; staff a
 Depends on confirmed decisions: cross-site exceptions for Administrator, Accounts, and Company viewer (sec. 4); self-order from own wallet (sec. 5–6).
 Rests on unconfirmed D19 assumption (employee ID + PIN).
 Earlier answers on Vantara/Halcyon windows, Quillstone reset, leaver wallets, closed-day refunds, menu/employee loading, and bill numbering/GST apply to later stages, not slice 1.
+
+10. RESPONSE TO REVIEW (Lavanya, 24 Dec)
+Addressed point-by-point; each is also tracked in decision-log.md.
+
+10.1 Subsidy rules are company data, not hard-coded.
+Subsidy type and value are stored as fields on the client company
+record (e.g. subsidy_type, subsidy_value) and read from the database
+per company at order time. No subsidy amount or rule is hard-coded
+in application code.
+
+10.2 Night shift allowance is attributed to the shift's start date.
+A night shift's subsidised meal allowance counts toward the date the
+shift started, not the date the order was placed. (Ref D01 — Confirmed.)
+
+10.3 Leaver balance is frozen and refunded by the company on request.
+On exit, the employee's wallet balance is frozen (neither lost nor
+auto-paid). Accounts refunds the frozen balance to the company on
+request. There is no self-settlement action in Phase 1. (Ref D02 — Confirmed.)
+
+10.4 No ordering for a colleague.
+An employee may order only for themselves and pays from their own
+wallet. Ordering on behalf of a colleague is not permitted in Phase 1.
+(Ref D03 — Confirmed.)
+
+10.5 Blank rules fall back to the company's contract rule.
+Where a per-employee rule is blank, the system applies that company's
+rule from the contract table in BRD Section 11. (Ref D15.)
+
+10.6 Assumptions are logged.
+Every assumption made on an open point is recorded in decision-log.md
+with its status (Confirmed / Assumption) and date.
 
 9. APPROVAL
 Signature: _______________
