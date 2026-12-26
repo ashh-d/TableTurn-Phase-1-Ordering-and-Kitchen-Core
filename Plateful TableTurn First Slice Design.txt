@@ -39,40 +39,62 @@ Depends on confirmed decisions: cross-site exceptions for Administrator, Account
 Rests on unconfirmed D19 assumption (employee ID + PIN).
 Earlier answers on Vantara/Halcyon windows, Quillstone reset, leaver wallets, closed-day refunds, menu/employee loading, and bill numbering/GST apply to later stages, not slice 1.
 
-10. RESPONSE TO REVIEW (Lavanya, 24 Dec)
-Addressed point-by-point; each is also tracked in decision-log.md.
 
-10.1 Subsidy rules are company data, not hard-coded.
-Subsidy type and value are stored as fields on the client company
-record (e.g. subsidy_type, subsidy_value) and read from the database
-per company at order time. No subsidy amount or rule is hard-coded
-in application code.
 
-10.2 Night shift allowance is attributed to the shift's start date.
-A night shift's subsidised meal allowance counts toward the date the
-shift started, not the date the order was placed. (Ref D01 — Confirmed.)
-
-10.3 Leaver balance is frozen and refunded by the company on request.
-On exit, the employee's wallet balance is frozen (neither lost nor
-auto-paid). Accounts refunds the frozen balance to the company on
-request. There is no self-settlement action in Phase 1. (Ref D02 — Confirmed.)
-
-10.4 No ordering for a colleague.
-An employee may order only for themselves and pays from their own
-wallet. Ordering on behalf of a colleague is not permitted in Phase 1.
-(Ref D03 — Confirmed.)
-
-10.5 Blank rules fall back to the company's contract rule.
-Where a per-employee rule is blank, the system applies that company's
-rule from the contract table in BRD Section 11. (Ref D15.)
-
-10.6 Assumptions are logged.
-Every assumption made on an open point is recorded in decision-log.md
-with its status (Confirmed / Assumption) and date.
 
 9. APPROVAL
 Signature: _______________
 Date: _______________
+
+10. RESPONSE TO REVIEW (Lavanya, 24 Dec) — v0.8
+Each point is written in the document body; refs point to decision-log.md.
+
+10.1 Subsidy is company data only; nothing in code.
+- Subsidy type and value are fields on the client company record
+  (subsidy_type, subsidy_value), e.g. Orbitline = PERCENT 50,
+  Vantara lunch = FULL.
+- The order engine reads the value from the database for the
+  employee's company at order time. No subsidy amount, percentage,
+  or rule is written in source code.
+- A CI check fails the build if a hard-coded subsidy literal is added.
+
+10.2 Blank-rule lookup order.
+When an employee rule field is blank, the resolver walks, in order:
+  1. Employee record field
+  2. if blank -> client company contract rule (BRD Section 11 table)
+  3. if still blank -> system default (None)
+The Section 11 contract table is the fallback for every blank field.
+(Ref D15.)
+
+10.3 Night shift allowance follows the shift start date — worked example.
+Example: an Orbitline employee's night shift starts Thursday 22:00 and
+runs past midnight. They place an order Friday 00:40.
+- Order timestamp: Friday 00:40.
+- Shift start date: Thursday.
+- The allowance is attributed to Thursday (the shift start date), so it
+  counts against Thursday's subsidy, not Friday's.
+Rule: allowance date = shift.start_date, never the order timestamp date.
+(Ref D01 — Confirmed.)
+
+10.4 Leaver balance frozen and refunded by the company on request.
+On exit the wallet balance is frozen (not lost, not auto-paid). Accounts
+refunds it to the company on request. No self-settlement in Phase 1.
+(Ref D02 — Confirmed.)
+
+10.5 No ordering for a colleague.
+An employee orders only for themselves and pays from their own wallet;
+ordering for a colleague is not allowed in Phase 1. (Ref D03 — Confirmed.)
+
+10.6 Open-point assumptions register (date + status).
+Open points below are assumptions until confirmed; each is in decision-log.md.
+| Open point (ref) | Assumption | Status | Date |
+| Sign-in method (D19) | Employee signs in with ID + PIN | Assumption | 24 Dec |
+| Subsidy windows (D04) | Vantara lunch 12:00-<15:00; Halcyon dinner 20:00-<02:00, order time IST | Assumption | 24 Dec |
+| Daily cap reset (D05) | Quillstone Rs 100 resets 00:00 IST | Assumption | 24 Dec |
+| Blank slots (D14) | Loaded as All day | Assumption | 24 Dec |
+| Bill numbering / GST (D18) | Sequential PF-####, GST included, no split | Assumption | 24 Dec |
+Confirmed (reference): D01 night-shift start date; D02 leaver freeze;
+D03 self-only ordering; D20 cross-site exceptions.
 
 ---
 WRITTEN APPROVAL (Lavanya Reddy — 24 Dec, 9:58 pm)
