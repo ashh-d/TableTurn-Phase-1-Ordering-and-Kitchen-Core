@@ -1,15 +1,11 @@
 {
-  "name": "tableturn-phase-1",
+  "name": "tableturn",
   "version": "1.0.0",
-  "description": "TableTurn Phase 1 - Ordering & Kitchen Core",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "express": "^4.19.2"
-  },
-  "engines": {
-    "node": ">=18"
   }
 }
