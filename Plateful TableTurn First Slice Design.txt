@@ -1,0 +1,58 @@
+PLATEFUL TABLETURN: FIRST SLICE DESIGN (v0.6)
+LogicVeda Technologies · BRD LV/DEL/BRD/2026-242 v1.0 · For written approval by Ms. Lavanya Reddy, Operations Head.
+
+1. PURPOSE
+Covers the first slice: Plateful operator, outlets, and staff login. No work beyond slice 1 will be built until approval is received and filed.
+
+2. SCOPE
+In: Plateful operator, outlets (CYB, GACHI, NANAK), staff accounts/roles, staff & employee sign-in, RBAC, operator isolation, GET /api/v1/health, Day 10 slice (1 subsidised order to 1 counter screen).
+Out: Menu/employee loading, wallets, full subsidy rules, multi-counter orders, stock limits, refunds, day close, monthly bills.
+
+3. DATA
+Separate operator (Plateful) and client companies (e.g. Vantara, Orbitline).
+Entities: Operator (id, name, active); Outlet (id, operator id, code, name, active); Client company (id, operator id, name, active); Staff user (id, operator id, outlet id, client company id, username, password hash, role, active); Refresh token (id, user id, token hash, expiry, revoked date); Employee (id, operator id, outlet id, client company id, employee ID, PIN hash, status).
+Employee ID, outlet code, and username are unique per operator. Soft-deactivate only.
+
+4. ROLES & ACCESS
+Administrator: all outlets (sites, counters, menus, contracts)
+Site Manager: 1 outlet (sold-out, refunds, day close)
+Counter: 1 outlet & counter (own tickets)
+Cashier: 1 outlet (top-ups, help)
+Accounts: all outlets (bills, reports)
+Company viewer: 1 client company (own bills, read-only)
+Exceptions to R1 (Administrator, Accounts, Company viewer) agreed. Server derives operator id from auth; cross-operator returns 404; forbidden actions refused.
+
+5. SIGN-IN
+Staff: POST /api/v1/auth/login (username/password), Argon2id hash comparison, 15-min access token + HttpOnly refresh cookie, generic error for bad creds/inactive account, Redis rate limiting; also GET /api/v1/health, refresh, sign-out, current user.
+ASSUMPTION (D19, UNCONFIRMED): Employees sign in on kiosk/phone with employee ID + PIN (hashed, rate-limited, leavers blocked, separate endpoint, test PINs; card tap would require rebuild).
+
+6. ONE ORDER TO COUNTER SCREEN
+ASSUMPTION (D19, UNCONFIRMED; see sec. 5): Using the assumed ID + PIN sign-in, an Orbitline test employee orders 1 item for self; server applies 50% subsidy, saves shares, creates 1 ticket via Socket.io in <2s using test data. Rebuilt if sign-in method changes; order/subsidy/ticket logic stays independent.
+
+7. STACK & CHECKS
+React 18, TS; Node 22, Express, TS; PostgreSQL/Prisma; Redis; BullMQ; Socket.io; Docker; GH Actions; Render.
+Complete when: all roles sign in; bad creds/inactive/left refused; cross-op outlet 404; subsidised ticket reaches counter; PR tests/build pass.
+
+8. WHAT THE FIRST SLICE CONTAINS, AND WHAT IT DEPENDS ON
+The first slice (BRD sections 2–6) builds: Plateful and its 3 outlets; staff accounts, roles, and staff sign-in; employee sign-in; access control/operator isolation; one subsidised test order reaching a counter screen.
+Depends on confirmed decisions: cross-site exceptions for Administrator, Accounts, and Company viewer (sec. 4); self-order from own wallet (sec. 5–6).
+Rests on unconfirmed D19 assumption (employee ID + PIN).
+Earlier answers on Vantara/Halcyon windows, Quillstone reset, leaver wallets, closed-day refunds, menu/employee loading, and bill numbering/GST apply to later stages, not slice 1.
+
+9. APPROVAL
+Signature: _______________
+Date: _______________
+
+---
+WRITTEN APPROVAL (Lavanya Reddy — 24 Dec, 9:58 pm)
+Hello Ashlesha,
+Thank you for the revised Design Document v0.6 in this thread.
+
+I am now giving written approval of the first slice in sections 2 to 6, on these terms:
+1. Administrator, Accounts and Company viewer are exempt from the one-site login rule.
+2. Section 5 and section 6 remain marked as the assumption D19 (employee ID and PIN). This is not a decision, and the sign-in method may change.
+
+Please file this approval and keep the decision log and row report in the project files.
+
+Regards,
+Lavanya
