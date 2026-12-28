@@ -25,7 +25,7 @@ specific time slots be provided for any of them?
 ---
 
 ## CLIENT ANSWER (recorded)
-Confirmed: keep the 22 blank-slot rows as "All day" for this release.
-No specific slots to provide at this stage. We will re-open this if any item
-needs a fixed slot later.
+- Confirmed: Keep the 22 rows as "All day" for this release.
+- Decision log entry D21 recorded (status: Open, date: 29 Dec 2026).
+  Do not change slots without written instruction.
 — Lavanya Reddy (Operations Head)
