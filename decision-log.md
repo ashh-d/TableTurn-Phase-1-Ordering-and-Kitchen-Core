@@ -1,1 +1,26 @@
-set "FREELLMAPI_API_KEY=freellmapi-eed52fe485ac1ac2a8971a280e91a9723cb5917703d0f722"
+# TableTurn decision log: Plateful
+Client answers recorded 24 Dec 2026. **Confirmed** = client decided. **Assumption** = stands until confirmed/corrected.
+
+| No. | Decision | Status |
+|---|---|---|
+| D01 | Halcyon: 00:00–02:00 orders count toward shift-start day. | Confirmed |
+| D02 | Leaver wallet frozen; Accounts refunds on request; no Phase 1 settlement button. | Confirmed |
+| D03 | Employee orders only for self from own wallet. | Confirmed |
+| D04 | Vantara lunch (12:00–<15:00) & Halcyon dinner (20:00–<02:00) use order time, IST server clock. | Assumption (reconf. 24 Dec) |
+| D05 | Quillstone Rs 100 allowance resets 00:00 IST. | Assumption (reconf. 24 Dec) |
+| D06 | No daily subsidised-meal cap; R17 stock limits separate. | Assumption (reconf. 24 Dec) |
+| D07 | Refunds blocked on closed days. | Assumption (reconf. 24 Dec) |
+| D08 | Blank prices (GST incl.): P343 Rs 140, P370 Rs 80, P376 (inactive) Rs 40. | Assumption (reconf. 24 Dec) |
+| D09 | CYB prices used as-is; no extra Rs 10 added. | Assumption (reconf. 24 Dec) |
+| D10 | Text prices to numbers; counters standardised (CT = Chaat). | Assumption (reconf. 24 Dec) |
+| D11 | 22 inactive rows loaded as inactive. | Assumption (reconf. 24 Dec) |
+| D12 | 6 exact duplicate menu rows loaded once & listed in report; removals accepted 24 Dec. | Confirmed |
+| D13 | Slots (IST): Breakfast 07:00–11:00; Lunch 12:00–15:00; B/L 07:00–15:00; All day 00:00–24:00. | Assumption (reconf. 24 Dec) |
+| D14 | 22 blank slots loaded as All day. | Assumption (reconf. 24 Dec) |
+| D15 | Blank/"see contract" meal rules follow BRD s.11 company rule. | Assumption (reconf. 24 Dec) |
+| D16 | 79 blank-status rows loaded as Active. | Assumption (reconf. 24 Dec) |
+| D17 | Company codes (VS, OS, QA, NF, HB) mapped (assumption); 5 duplicate IDs loaded once & accepted 24 Dec (confirmed). | Map: Assumption; Dupes: Confirmed |
+| D18 | Sequential bills (PF-0001, PF-0002); "GST included", no CGST/SGST split. | Assumption (reconf. 24 Dec) |
+| D19 | Sign in via ID + PIN (kiosk/phone); PIN issuance open. | Assumption (reconf. 24 Dec) |
+| D20 | Admin, Accounts, Company viewer cross-site. | Confirmed |
+| D21 | CR-001: 22 menu rows blank slot loaded as "All day" pending client instruction. | Assumption (Open) | 29 Dec 2026 |
