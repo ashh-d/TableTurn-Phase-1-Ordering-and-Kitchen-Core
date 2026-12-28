@@ -54,3 +54,15 @@ model Staff {
   role      Role
   active    Boolean  @default(true)
 }
+
+model MenuItem {
+  id          String   @id @default(uuid())
+  code        String
+  name        String
+  outletCode  String
+  stationName String
+  price       Float
+  veg         Boolean  @default(true)
+  slot        String   @default("All day")
+  active      Boolean  @default(true)
+}
