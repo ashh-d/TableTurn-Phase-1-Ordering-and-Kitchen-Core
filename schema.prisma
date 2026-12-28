@@ -1,0 +1,56 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  active    Boolean  @default(true)
+  outlets   Outlet[]
+  staff     Staff[]
+}
+
+model Outlet {
+  id        String    @id @default(uuid())
+  companyId String
+  company   Company   @relation(fields: [companyId], references: [id])
+  code      String
+  name      String
+  active    Boolean   @default(true)
+  stations  Station[]
+  staff     Staff[]
+}
+
+model Station {
+  id       String  @id @default(uuid())
+  outletId String
+  outlet   Outlet  @relation(fields: [outletId], references: [id])
+  name     String
+  active   Boolean @default(true)
+}
+
+enum Role {
+  ADMINISTRATOR
+  SITE_MANAGER
+  COUNTER
+  CASHIER
+  ACCOUNTS
+  COMPANY_VIEWER
+}
+
+model Staff {
+  id        String   @id @default(uuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  outletId  String?
+  outlet    Outlet?  @relation(fields: [outletId], references: [id])
+  username  String   @unique
+  password  String
+  role      Role
+  active    Boolean  @default(true)
+}
