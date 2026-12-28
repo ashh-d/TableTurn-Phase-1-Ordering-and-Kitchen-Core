@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Kitchen Screen</title>
+</head>
+<body>
+  <h2>Kitchen Station: <span id="station"></span></h2>
+  <div id="orders"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // URL se station lo (e.g., kitchen.html?station=CYB)
+    const station = new URLSearchParams(window.location.search).get('station') || 'NANAK';
+    document.getElementById('station').textContent = station;
+
+    const socket = io();
+    socket.emit('join_station', station);
+
+    socket.on('new-ticket', (order) => {
+      const div = document.createElement('div');
+      div.innerHTML = `<b>${order.id}</b> - ${order.source} - Rs.${order.total}`;
+      document.getElementById('orders').appendChild(div);
+    });
+  </script>
+</body>
+</html>
