@@ -3,48 +3,30 @@ const app = express();
 
 app.use(express.json());
 
-// Mock DB for Multi-Tenant & RBAC validation
-const companies = [{ id: 'comp-plateful', name: 'Plateful' }];
-const outlets = [
-  { id: 'outlet-cyb', companyId: 'comp-plateful', code: 'CYB', name: 'Cyber Towers' },
-  { id: 'outlet-gachi', companyId: 'comp-plateful', code: 'GACHI', name: 'Gachibowli' }
-];
-const staffUsers = [
-  { id: 'u1', companyId: 'comp-plateful', username: 'admin1', role: 'ADMINISTRATOR' },
-  { id: 'u2', companyId: 'comp-plateful', username: 'counter1', role: 'COUNTER' }
+// Client Menu Data (Excel sample items: P303, P333, P316)
+const menuItems = [
+  { code: 'P303', site: 'GACHI', counter: 'North Indian', item: 'Paneer Butter Masala + 2 Roti', price: 140, veg: true, slot: 'All day', active: true },
+  { code: 'P333', site: 'NANAK', counter: 'Chinese', item: 'Hakka Noodles', price: 110, veg: true, slot: 'All day', active: true },
+  { code: 'P316', site: 'NANAK', counter: 'South Indian', item: 'Masala Dosa', price: 70, veg: true, slot: 'All day', active: true },
+  { code: 'P395', site: 'CYB', counter: 'Coffee', item: 'Cold Coffee', price: 90, veg: true, slot: 'All day', active: true }
 ];
 
-// Health Route
+// Health Routes
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 app.get('/api/v1/health', (req, res) => res.json({ status: 'ok' }));
 
-// Multi-Tenant Guarded Outlet Route (Returns 404 for wrong company ID)
-app.get('/api/v1/companies/:companyId/outlets/:outletId', (req, res) => {
-  const { companyId, outletId } = req.params;
-  const outlet = outlets.find(o => o.id === outletId && o.companyId === companyId);
-  
-  if (!outlet) {
-    return res.status(404).json({ error: 'Not found or cross-company access denied' });
-  }
-  res.json(outlet);
+// Get Menu by Outlet Route
+app.get('/api/v1/outlets/:outletCode/menu', (req, res) => {
+  const { outletCode } = req.params;
+  const items = menuItems.filter(m => m.site.toUpperCase() === outletCode.toUpperCase());
+  res.json({ outlet: outletCode, items });
 });
 
-// Role-Based Action Route (RBAC Test)
-app.post('/api/v1/staff/action', (req, res) => {
-  const { role, action } = req.body;
-  const allowedActions = {
-    ADMINISTRATOR: ['all'],
-    SITE_MANAGER: ['sold_out', 'refunds', 'day_close'],
-    COUNTER: ['view_tickets'],
-    CASHIER: ['topup', 'help'],
-    ACCOUNTS: ['bills', 'reports'],
-    COMPANY_VIEWER: ['view_company_bills']
-  };
-
-  if (!allowedActions[role] || (!allowedActions[role].includes(action) && !allowedActions[role].includes('all'))) {
-    return res.status(403).json({ error: 'Forbidden action for this role' });
-  }
-  res.json({ success: true, message: `Action ${action} permitted for ${role}` });
+// Get Single Item by Code Route
+app.get('/api/v1/menu/items/:code', (req, res) => {
+  const item = menuItems.find(m => m.code.toUpperCase() === req.params.code.toUpperCase());
+  if (!item) return res.status(404).json({ error: 'Item not found' });
+  res.json(item);
 });
 
 const PORT = process.env.PORT || 3000;
