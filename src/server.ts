@@ -33,11 +33,14 @@ app.get(['/health', '/api/v1/health'], (_req, res) => { res.json({ status: 'ok' 
 app.get('/api/v1/menu/items/:code', async (req, res) => {
   const item = await db.menuItem.findUnique({ where: { code: String(req.params.code).toUpperCase() }, include: { offers: true } });
   if (!item) { res.status(404).json({ error: 'Item not found' }); return; }
-  res.json(item);
+  // same dish has a different code at each outlet
+  const offers = await db.menuOffer.findMany({ where: { item: { name: { equals: item.name, mode: 'insensitive' } } } });
+  res.json({ ...item, outletPrices: offers.map((o) => ({ outlet: o.outlet, code: o.itemCode, price: Number(o.price), active: o.active })) });
 });
 
 app.get('/api/v1/outlets/:outlet/menu', async (req, res) => {
-  res.json(await db.menuOffer.findMany({ where: { outlet: String(req.params.outlet).toUpperCase(), active: true }, include: { item: true } }));
+  const offers = await db.menuOffer.findMany({ where: { outlet: String(req.params.outlet).toUpperCase(), active: true }, include: { item: true } });
+  res.json(offers.filter((o) => inSlot(o.slot)));
 });
 
 app.post('/api/v1/orders', async (req, res) => {
@@ -68,7 +71,13 @@ app.post('/api/v1/orders', async (req, res) => {
   res.status(201).json({ ...order, total: Number(order.total) });
 });
 
-app.patch('/api/v1/orders/:id/status', async (req, res) => {
+app.get('/api/v1/orders/:id', async (req, res) => {
+  const order = await db.order.findUnique({ where: { id: String(req.params.id) } });
+  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
+  res.json({ ...order, total: Number(order.total) });
+});
+
+app.post('/api/v1/orders/:id/status', async (req, res) => {
   const id = String(req.params.id);
   const to = req.body?.status as OrderStatus;
   const from = Object.values(OrderStatus).filter((s) => NEXT[s].includes(to));

@@ -9,6 +9,12 @@ const COLUMNS = {
   active: ['active', 'status'], choices: ['choices'], portions: ['portions', 'portion'],
 };
 const BLANK_PRICES: Record<string, string> = { P343: '140', P370: '80', P376: '40' }; // decision D08
+// counter names and codes used in the client file
+const STATIONS: Record<string, string> = {
+  'north indian': 'North Indian', ni: 'North Indian', 'south indian': 'South Indian', si: 'South Indian',
+  chinese: 'Chinese', ch: 'Chinese', biryani: 'Biryani', br: 'Biryani', 'healthy bowls': 'Healthy Bowls', hb: 'Healthy Bowls',
+  juice: 'Juice', ju: 'Juice', chaat: 'Chaat', ct: 'Chaat', coffee: 'Coffee', cf: 'Coffee',
+};
 const list = (v: string) => v.split(/[|;/]/).map((x) => x.trim()).filter(Boolean);
 
 async function main() {
@@ -25,15 +31,18 @@ async function main() {
   if (missing.length) throw new Error(`Missing columns ${missing}; file has: ${headers}`);
 
   const seen = new Map<string, string>();
+  const report = ['row,code,outlet,result,note'];
   for (const [i, row] of rows.entries()) {
     const get = (k: string) => (col[k] ? row[col[k]!] ?? '' : '');
     const code = get('code');
     const outlet = get('outlet').toUpperCase();
-    const price = Number((get('price') || BLANK_PRICES[code] || '').replace(/rs\.?|₹|,|\s/gi, '') || NaN);
-    if (!code || !outlet || !get('station') || !(price > 0)) throw new Error(`Bad data on row ${i + 2}`);
+    // accepts 110, "Rs 110", "40/-", "140 incl GST"
+    const price = Number((get('price') || BLANK_PRICES[code] || '').match(/\d+(\.\d+)?/)?.[0]);
+    const station = STATIONS[get('station').toLowerCase()];
+    if (!code || !outlet || !station || !(price > 0)) throw new Error(`Bad data on row ${i + 2}`);
 
     const data = {
-      station: get('station').toUpperCase() === 'CT' ? 'Chaat' : get('station'),
+      station,
       price,
       veg: /^(v|veg|y|yes)$/i.test(get('veg')),
       slot: get('slot') || 'All day', // D14
@@ -44,6 +53,9 @@ async function main() {
     const key = `${code}|${outlet}`;
     const value = JSON.stringify([get('name'), data]);
     if (seen.has(key) && seen.get(key) !== value) throw new Error(`Conflicting duplicate ${key} on row ${i + 2}`);
+    const notes = [!get('price') && 'blank price filled (D08)', !get('slot') && 'blank slot = All day (D14)', !data.active && 'inactive'];
+    report.push([i + 2, code, outlet, seen.has(key) ? 'duplicate skipped' : 'loaded', notes.filter(Boolean).join('; ')].join(','));
+    if (seen.has(key)) continue;
     seen.set(key, value);
 
     await db.menuItem.upsert({ where: { code }, create: { code, name: get('name') }, update: { name: get('name') } });
@@ -53,7 +65,8 @@ async function main() {
       update: data,
     });
   }
-  console.log(`Imported ${seen.size} menu rows from ${file}`);
+  fs.writeFileSync(process.env.MENU_REPORT ?? 'menu-row-report.csv', report.join('\n') + '\n');
+  console.log(`${rows.length} rows: ${seen.size} loaded, ${rows.length - seen.size} duplicates skipped`);
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => db.$disconnect());
