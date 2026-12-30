@@ -1,0 +1,82 @@
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import { Server } from 'socket.io';
+import { OrderSource, OrderStatus, Prisma } from '@prisma/client';
+import { db } from './db';
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+app.use(express.json());
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+io.on('connection', (socket) => socket.on('join_station', (room) => typeof room === 'string' && socket.join(room)));
+
+// minutes after midnight IST, end exclusive (D13)
+const SLOTS: Record<string, [number, number]> = {
+  breakfast: [420, 660], lunch: [720, 900], 'b/l': [420, 900], 'all day': [0, 1440],
+};
+const inSlot = (slot: string) => {
+  const d = new Date(Date.now() + 330 * 60000);
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const range = SLOTS[slot.toLowerCase()];
+  return !!range && m >= range[0] && m < range[1];
+};
+
+const NEXT: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ['PREPARING', 'CANCELLED'], PREPARING: ['READY', 'CANCELLED'], READY: ['SERVED'], SERVED: [], CANCELLED: [],
+};
+
+app.get(['/health', '/api/v1/health'], (_req, res) => { res.json({ status: 'ok' }); });
+
+app.get('/api/v1/menu/items/:code', async (req, res) => {
+  const item = await db.menuItem.findUnique({ where: { code: String(req.params.code).toUpperCase() }, include: { offers: true } });
+  if (!item) { res.status(404).json({ error: 'Item not found' }); return; }
+  res.json(item);
+});
+
+app.get('/api/v1/outlets/:outlet/menu', async (req, res) => {
+  res.json(await db.menuOffer.findMany({ where: { outlet: String(req.params.outlet).toUpperCase(), active: true }, include: { item: true } }));
+});
+
+app.post('/api/v1/orders', async (req, res) => {
+  const { source, outlet, items } = req.body ?? {};
+  const bad = (error: string) => { res.status(400).json({ error }); };
+  if (!Object.values(OrderSource).includes(source)) return bad(`source must be one of ${Object.values(OrderSource)}`);
+  if (typeof outlet !== 'string' || !Array.isArray(items) || !items.length) return bad('outlet and items are required');
+
+  const lines = [];
+  let total = new Prisma.Decimal(0);
+  for (const { code, qty, choice, portion } of items.map((i) => i ?? {})) {
+    if (typeof code !== 'string' || !Number.isInteger(qty) || qty < 1 || qty > 100) return bad('each item needs code and qty (1-100)');
+    const offer = await db.menuOffer.findUnique({
+      where: { itemCode_outlet: { itemCode: code, outlet } }, include: { item: true },
+    });
+    if (!offer?.active) return bad(`${code} is not available at ${outlet}`);
+    if (!inSlot(offer.slot)) return bad(`${code} is not served at this time`);
+    if (choice !== undefined && !offer.choices.includes(choice)) return bad(`invalid choice for ${code}`);
+    if (portion !== undefined && !offer.portions.includes(portion)) return bad(`invalid portion for ${code}`);
+    total = total.plus(offer.price.times(qty)); // client prices are ignored
+    lines.push({ code, name: offer.item.name, qty, choice, portion, price: Number(offer.price), station: offer.station });
+  }
+
+  const order = await db.order.create({ data: { source, outlet, total, lines } });
+  for (const station of new Set(lines.map((l) => l.station))) {
+    io.to(`${outlet}:${station}`).emit('new-ticket', { id: order.id, source, lines: lines.filter((l) => l.station === station) });
+  }
+  res.status(201).json({ ...order, total: Number(order.total) });
+});
+
+app.patch('/api/v1/orders/:id/status', async (req, res) => {
+  const id = String(req.params.id);
+  const to = req.body?.status as OrderStatus;
+  const from = Object.values(OrderStatus).filter((s) => NEXT[s].includes(to));
+  const order = await db.order.findUnique({ where: { id } });
+  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
+  const { count } = await db.order.updateMany({ where: { id, status: { in: from } }, data: { status: to } });
+  if (!count) { res.status(409).json({ error: `Cannot change ${order.status} to ${to}` }); return; }
+  res.json({ id, status: to });
+});
+
+server.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log('TableTurn running'));

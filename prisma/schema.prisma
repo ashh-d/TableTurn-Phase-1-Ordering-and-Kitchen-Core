@@ -1,6 +1,5 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
@@ -56,13 +55,49 @@ model Staff {
 }
 
 model MenuItem {
-  id          String   @id @default(uuid())
-  code        String
-  name        String
-  outletCode  String
-  stationName String
-  price       Float
-  veg         Boolean  @default(true)
-  slot        String   @default("All day")
-  active      Boolean  @default(true)
+  code   String      @id
+  name   String
+  offers MenuOffer[]
+}
+
+// one row per item per outlet
+model MenuOffer {
+  id       Int      @id @default(autoincrement())
+  itemCode String
+  item     MenuItem @relation(fields: [itemCode], references: [code])
+  outlet   String
+  station  String
+  price    Decimal  @db.Decimal(10, 2)
+  veg      Boolean
+  slot     String
+  active   Boolean
+  choices  String[]
+  portions String[]
+
+  @@unique([itemCode, outlet])
+}
+
+enum OrderSource {
+  COUNTER
+  CAPTAIN
+  TABLE_QR
+  ORDER_DESK
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+model Order {
+  id        String      @id @default(uuid())
+  source    OrderSource
+  outlet    String
+  status    OrderStatus @default(PENDING)
+  total     Decimal     @db.Decimal(10, 2)
+  lines     Json
+  createdAt DateTime    @default(now())
 }

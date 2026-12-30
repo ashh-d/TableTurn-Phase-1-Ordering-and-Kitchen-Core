@@ -3,9 +3,24 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "build": "prisma generate && tsc",
+    "import": "node dist/import.js",
+    "start": "prisma migrate deploy && node dist/import.js && node dist/server.js"
   },
   "dependencies": {
-    "express": "^4.19.2","socket.io": "^4.7.5"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "csv-parse": "^7.0.3",
+    "express": "^4.22.3",
+    "prisma": "^7.10.1",
+    "socket.io": "^4.8.4"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12"
   }
 }

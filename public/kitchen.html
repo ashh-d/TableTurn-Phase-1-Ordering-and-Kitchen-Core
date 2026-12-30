@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Kitchen Screen</title></head>
+<body>
+  <h2 id="title"></h2>
+  <div id="orders"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // kitchen.html?outlet=NANAK&station=Chinese
+    const q = new URLSearchParams(location.search);
+    const room = `${(q.get('outlet') || 'NANAK').toUpperCase()}:${q.get('station') || 'Chinese'}`;
+    document.getElementById('title').textContent = 'Kitchen ' + room;
+    const socket = io();
+    socket.on('connect', () => socket.emit('join_station', room));
+    socket.on('new-ticket', (o) => {
+      const div = document.createElement('p');
+      div.textContent = `${o.source} ${o.id.slice(0, 8)}: ` +
+        o.lines.map((l) => [l.qty + 'x', l.name, l.portion, l.choice].filter(Boolean).join(' ')).join(', ');
+      document.getElementById('orders').appendChild(div);
+    });
+  </script>
+</body>
+</html>

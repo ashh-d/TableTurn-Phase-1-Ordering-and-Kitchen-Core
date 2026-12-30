@@ -1,0 +1,59 @@
+import fs from 'fs';
+import { parse } from 'csv-parse/sync';
+import { db } from './db';
+
+// header names accepted for each field; extend to match the client's file
+const COLUMNS = {
+  code: ['item id', 'code', 'item code'], outlet: ['outlet', 'site'], station: ['counter', 'station', 'kitchen station'],
+  name: ['item', 'name', 'item name'], price: ['price'], veg: ['veg', 'veg/non-veg'], slot: ['slot', 'time slot'],
+  active: ['active', 'status'], choices: ['choices'], portions: ['portions', 'portion'],
+};
+const BLANK_PRICES: Record<string, string> = { P343: '140', P370: '80', P376: '40' }; // decision D08
+const list = (v: string) => v.split(/[|;/]/).map((x) => x.trim()).filter(Boolean);
+
+async function main() {
+  const file = process.env.MENU_FILE ?? 'data/menu.csv';
+  if (!fs.existsSync(file)) return console.warn(`No menu file at ${file}, import skipped`);
+
+  const rows: Record<string, string>[] = parse(fs.readFileSync(file), {
+    bom: true, trim: true, skip_empty_lines: true,
+    columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()),
+  });
+  const headers = Object.keys(rows[0] ?? {});
+  const col = Object.fromEntries(Object.entries(COLUMNS).map(([k, names]) => [k, names.find((n) => headers.includes(n))]));
+  const missing = ['code', 'outlet', 'station', 'name', 'price', 'slot'].filter((k) => !col[k]);
+  if (missing.length) throw new Error(`Missing columns ${missing}; file has: ${headers}`);
+
+  const seen = new Map<string, string>();
+  for (const [i, row] of rows.entries()) {
+    const get = (k: string) => (col[k] ? row[col[k]!] ?? '' : '');
+    const code = get('code');
+    const outlet = get('outlet').toUpperCase();
+    const price = Number((get('price') || BLANK_PRICES[code] || '').replace(/rs\.?|₹|,|\s/gi, '') || NaN);
+    if (!code || !outlet || !get('station') || !(price > 0)) throw new Error(`Bad data on row ${i + 2}`);
+
+    const data = {
+      station: get('station').toUpperCase() === 'CT' ? 'Chaat' : get('station'),
+      price,
+      veg: /^(v|veg|y|yes)$/i.test(get('veg')),
+      slot: get('slot') || 'All day', // D14
+      active: !/^(n|no|inactive)$/i.test(get('active')), // D16
+      choices: list(get('choices')),
+      portions: list(get('portions')),
+    };
+    const key = `${code}|${outlet}`;
+    const value = JSON.stringify([get('name'), data]);
+    if (seen.has(key) && seen.get(key) !== value) throw new Error(`Conflicting duplicate ${key} on row ${i + 2}`);
+    seen.set(key, value);
+
+    await db.menuItem.upsert({ where: { code }, create: { code, name: get('name') }, update: { name: get('name') } });
+    await db.menuOffer.upsert({
+      where: { itemCode_outlet: { itemCode: code, outlet } },
+      create: { itemCode: code, outlet, ...data },
+      update: data,
+    });
+  }
+  console.log(`Imported ${seen.size} menu rows from ${file}`);
+}
+
+main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => db.$disconnect());

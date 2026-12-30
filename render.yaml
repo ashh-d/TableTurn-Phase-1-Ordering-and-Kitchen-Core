@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tableturn-staging
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: tableturn-db, property: connectionString }
+      - key: MENU_FILE
+        value: data/menu.sample.csv
+databases:
+  - name: tableturn-db
+    plan: free
