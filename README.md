@@ -5,14 +5,16 @@
 Health: http://localhost:3000/health
 
 ## Menu
-Export the client's MENU sheet to `data/menu.csv`, then `MENU_FILE=data/menu.csv docker compose up --build`.
+Save the client's MENU sheet as `data/menu.csv` (git-ignored: client data, do not commit), then
+`MENU_FILE=data/menu.csv docker compose up --build`. A row report is written to `menu-row-report.csv`.
+On Render, add `menu.csv` as a Secret File and set `MENU_FILE=/etc/secrets/menu.csv`.
 `data/menu.sample.csv` holds 3 sample items only.
 
 ## Order
     curl -X POST localhost:3000/api/v1/orders -H 'content-type: application/json' \
       -d '{"source":"COUNTER","outlet":"NANAK","items":[{"code":"P333","qty":1},{"code":"P316","qty":2}]}'
 Sources: COUNTER, CAPTAIN, TABLE_QR, ORDER_DESK. Expected total: 250.
-Status: `PATCH /api/v1/orders/:id/status` with `{"status":"PREPARING"}`, then READY, SERVED.
+Status: `POST /api/v1/orders/:id/status` with `{"status":"PREPARING"}`, then READY, SERVED.
 
 ## Render
 New > Blueprint > select this repo (uses `render.yaml`).

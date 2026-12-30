@@ -1,13 +1,16 @@
-**TableTurn status, Fri 1 Jan 2027 (DRAFT: update before posting)**
+**TableTurn status, Fri 1 Jan 2027 (DRAFT: check before posting)**
 
-Done
-- CR-001 (22 blank time slots): client answered, keep "All day".
+Completed
+- Repo, Docker files, Render staging with health check.
+- Order API: server-side totals, 4 sources, status checks.
+- Menu loader tested locally on the client file: 103 rows, 97 loaded, 6 duplicates.
 
-In progress
-- Docker setup, menu loader, order API: code ready, needs team test.
-- Render staging: not deployed yet.
-- Full menu load: needs client menu file, incl. choices and portions.
+Planned
+- Load full menu on staging; run Docker setup locally; staff login and roles.
 
-Risks / needed
-- No login on order APIs yet.
-- D21 is marked Open although CR-001 records a confirmation: close it or get it in writing.
+Blocked / open
+- No login on order APIs yet. No CI yet.
+
+Pending with client
+- CR-002: Cyber Towers blank prices; choices and portions not in the file.
+- D21 marked Open although CR-001 records a confirmation.
