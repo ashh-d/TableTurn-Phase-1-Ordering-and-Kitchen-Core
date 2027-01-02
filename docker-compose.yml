@@ -3,12 +3,16 @@ services:
     image: postgres:16-alpine
     environment: { POSTGRES_PASSWORD: dev, POSTGRES_DB: tableturn }
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d tableturn -h 127.0.0.1"], interval: 2s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory-policy noeviction
   app:
     build: .
     ports: ["3000:3000"]
     environment:
       DATABASE_URL: postgresql://postgres:dev@db:5432/tableturn
+      REDIS_URL: redis://redis:6379
       AUTH_SECRET: local-dev-only
       SEED_PASSWORD: local-dev-only
       MENU_FILE: ${MENU_FILE:-data/menu.sample.csv}
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_started } }

@@ -3,6 +3,7 @@
 <head><meta charset="utf-8"><title>Kitchen Screen</title></head>
 <body>
   <h2 id="title"></h2>
+  <p id="soldout"></p>
   <div id="orders"></div>
   <script src="/socket.io/socket.io.js"></script>
   <script>
@@ -28,6 +29,13 @@
         }));
     }
 
+    async function stock() {
+      const res = await fetch(`/api/v1/outlets/${outlet}/menu`);
+      if (!res.ok) return;
+      const out = (await res.json()).filter((o) => o.soldOut).map((o) => o.item.name);
+      document.getElementById('soldout').textContent = out.length ? `SOLD OUT: ${out.join(', ')}` : '';
+    }
+
     async function sync() {
       const before = [...tickets.keys()];
       try {
@@ -44,7 +52,11 @@
     }
 
     // join first, then load, so nothing falls in between
-    socket.on('connect', () => socket.emit('join_station', `${outlet}:${station}`, sync));
+    socket.on('connect', () => {
+      socket.emit('join_station', `${outlet}:${station}`, sync);
+      socket.emit('join_station', outlet, stock);
+    });
+    socket.on('stock', stock);
     socket.on('disconnect', () => render('OFFLINE'));
     socket.on('new-ticket', (t) => { tickets.set(t.id, t); render(); });
     socket.on('ticket-closed', (id) => { closed.add(id); tickets.delete(id); render(); });

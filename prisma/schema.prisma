@@ -73,6 +73,10 @@ model MenuOffer {
   active   Boolean
   choices  String[]
   portions String[]
+  soldOut    Boolean @default(false)
+  dailyLimit Int?
+  soldCount  Int     @default(0)
+  soldDate   String  @default("")
 
   @@unique([itemCode, outlet])
 }
