@@ -11,7 +11,13 @@ const io = new Server(server);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-io.on('connection', (socket) => socket.on('join_station', (room) => typeof room === 'string' && socket.join(room)));
+io.on('connection', (socket) => socket.on('join_station', (room, done) => {
+  if (typeof room === 'string') socket.join(room);
+  if (typeof done === 'function') done();
+}));
+
+type Line = { station: string };
+const OPEN: OrderStatus[] = ['PENDING', 'PREPARING'];
 
 // minutes after midnight IST, end exclusive (D13)
 const SLOTS: Record<string, [number, number]> = {
@@ -29,6 +35,17 @@ const NEXT: Record<OrderStatus, OrderStatus[]> = {
 };
 
 app.get(['/health', '/api/v1/health'], (_req, res) => { res.json({ status: 'ok' }); });
+
+// open tickets, oldest first: a screen reloads these after every (re)connect
+app.get('/api/v1/kitchen/tickets', async (req, res) => {
+  const station = String(req.query.station ?? '');
+  const outlet = String(req.query.outlet ?? '').toUpperCase();
+  if (!station || !outlet) { res.status(400).json({ error: 'outlet and station are required' }); return; }
+  const orders = await db.order.findMany({ where: { outlet, status: { in: OPEN } }, orderBy: { createdAt: 'asc' } });
+  res.json(orders
+    .map((o) => ({ id: o.id, source: o.source, createdAt: o.createdAt, lines: (o.lines as unknown as Line[]).filter((l) => l.station === station) }))
+    .filter((t) => t.lines.length));
+});
 
 app.get('/api/v1/menu/items/:code', async (req, res) => {
   const item = await db.menuItem.findUnique({ where: { code: String(req.params.code).toUpperCase() }, include: { offers: true } });
@@ -66,7 +83,7 @@ app.post('/api/v1/orders', async (req, res) => {
 
   const order = await db.order.create({ data: { source, outlet, total, lines } });
   for (const station of new Set(lines.map((l) => l.station))) {
-    io.to(`${outlet}:${station}`).emit('new-ticket', { id: order.id, source, lines: lines.filter((l) => l.station === station) });
+    io.to(`${outlet}:${station}`).emit('new-ticket', { id: order.id, source, createdAt: order.createdAt, lines: lines.filter((l) => l.station === station) });
   }
   res.status(201).json({ ...order, total: Number(order.total) });
 });
@@ -85,6 +102,7 @@ app.post('/api/v1/orders/:id/status', async (req, res) => {
   if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
   const { count } = await db.order.updateMany({ where: { id, status: { in: from } }, data: { status: to } });
   if (!count) { res.status(409).json({ error: `Cannot change ${order.status} to ${to}` }); return; }
+  if (!OPEN.includes(to)) io.emit('ticket-closed', id);
   res.json({ id, status: to });
 });
 
