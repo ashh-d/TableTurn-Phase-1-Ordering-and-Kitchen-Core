@@ -20,5 +20,7 @@ jobs:
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/v1/orders/x/status -H 'content-type: application/json' -d '{"status":"PREPARING"}')
           test "$code" = 401
+      - name: No overselling, and menu load is repeatable
+        run: node test/week3.mjs
       - if: failure()
         run: docker compose logs

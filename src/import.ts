@@ -16,10 +16,7 @@ const STATIONS: Record<string, string> = {
 };
 const list = (v: string) => v.split(/[|;/]/).map((x) => x.trim()).filter(Boolean);
 
-async function main() {
-  const file = process.env.MENU_FILE ?? 'data/menu.csv';
-  if (!fs.existsSync(file)) return console.warn(`No menu file at ${file}, import skipped`);
-
+export async function importMenu(file: string) {
   const rows: Record<string, string>[] = parse(fs.readFileSync(file), {
     bom: true, trim: true, skip_empty_lines: true,
     columns: (h: string[]) => h.map((x) => x.trim().toLowerCase()),
@@ -29,9 +26,8 @@ async function main() {
   const missing = ['code', 'outlet', 'station', 'name', 'price', 'slot'].filter((k) => !col[k]);
   if (missing.length) throw new Error(`Missing columns ${missing}; file has: ${headers}`);
 
-  let held = 0;
   const seen = new Map<string, string>();
-  const report = ['row,code,outlet,result,note'];
+  const report: { row: number; code: string; outlet: string; result: 'loaded' | 'corrected' | 'left out'; reason: string }[] = [];
   for (const [i, row] of rows.entries()) {
     const get = (k: string) => (col[k] ? row[col[k]!] ?? '' : '');
     const code = get('code');
@@ -39,14 +35,18 @@ async function main() {
     // accepts 110, "Rs 110", "40/-", "140 incl GST"
     const price = Number(get('price').match(/\d+(\.\d+)?/)?.[0]);
     const station = STATIONS[get('station').toLowerCase()];
+    const add = (result: 'loaded' | 'corrected' | 'left out', reason: string) => {
+      report.push({ row: i + 2, code, outlet, result, reason });
+      console.log(`row ${i + 2} ${code} ${outlet}: ${result}${reason ? ` (${reason})` : ''}`);
+    };
+
     // no unconfirmed prices: keep the item off sale until the client answers (CR-002)
     if (code && outlet && !get('price')) {
       await db.menuOffer.updateMany({ where: { itemCode: code, outlet }, data: { active: false } });
-      report.push([i + 2, code, outlet, 'held', 'blank price, awaiting CR-002'].join(','));
-      held++;
+      add('left out', 'blank price, awaiting CR-002');
       continue;
     }
-    if (!code || !outlet || !station || !(price > 0)) throw new Error(`Bad data on row ${i + 2}`);
+    if (!code || !outlet || !station || !(price > 0)) { add('left out', 'missing or unreadable code, site, counter or price'); continue; }
 
     const data = {
       station,
@@ -59,10 +59,7 @@ async function main() {
     };
     const key = `${code}|${outlet}`;
     const value = JSON.stringify([get('name'), data]);
-    if (seen.has(key) && seen.get(key) !== value) throw new Error(`Conflicting duplicate ${key} on row ${i + 2}`);
-    const notes = [!get('slot') && 'blank slot = All day (D14)', !data.active && 'inactive'];
-    report.push([i + 2, code, outlet, seen.has(key) ? 'duplicate skipped' : 'loaded', notes.filter(Boolean).join('; ')].join(','));
-    if (seen.has(key)) continue;
+    if (seen.has(key)) { add('left out', seen.get(key) === value ? 'duplicate row' : 'conflicts with an earlier row'); continue; }
     seen.set(key, value);
 
     await db.menuItem.upsert({ where: { code }, create: { code, name: get('name') }, update: { name: get('name') } });
@@ -71,9 +68,26 @@ async function main() {
       create: { itemCode: code, outlet, ...data },
       update: data,
     });
+
+    const fixes = [
+      get('price') !== String(price) && `price "${get('price')}" read as ${price}`,
+      get('station') !== station && `counter "${get('station')}" read as ${station}`,
+      get('veg') !== (data.veg ? 'Veg' : 'Non-veg') && `veg mark "${get('veg')}" read as ${data.veg ? 'Veg' : 'Non-veg'}`,
+      !get('slot') && 'blank slot set to All day',
+    ].filter(Boolean).join('; ');
+    add(fixes ? 'corrected' : 'loaded', [fixes, !data.active && 'inactive'].filter(Boolean).join('; '));
   }
-  fs.writeFileSync(process.env.MENU_REPORT ?? 'menu-row-report.csv', report.join('\n') + '\n');
-  console.log(`${rows.length} rows: ${seen.size} loaded, ${held} held, ${rows.length - seen.size - held} duplicates skipped`);
+
+  const counts = { rows: rows.length, loaded: 0, corrected: 0, 'left out': 0 };
+  report.forEach((r) => counts[r.result]++);
+  console.log('Menu load', JSON.stringify(counts));
+  return { counts, report };
 }
 
-main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => db.$disconnect());
+// command line use, run at startup
+if (require.main === module) {
+  const file = process.env.MENU_FILE ?? 'data/menu.csv';
+  (fs.existsSync(file) ? importMenu(file) : Promise.resolve(console.warn(`No menu file at ${file}, import skipped`)))
+    .catch((e) => { console.error(e.message); process.exitCode = 1; })
+    .finally(() => db.$disconnect());
+}

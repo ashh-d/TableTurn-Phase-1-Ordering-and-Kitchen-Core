@@ -11,8 +11,10 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "argon2": "^0.45.3",
+    "bullmq": "^6.9.13",
     "csv-parse": "^7.0.3",
     "express": "^4.22.3",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "prisma": "^7.10.1",
     "socket.io": "^4.8.4"

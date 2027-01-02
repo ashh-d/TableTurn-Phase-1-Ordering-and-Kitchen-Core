@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Till</title></head>
+<body>
+  <h2 id="title"></h2>
+  <ul id="menu"></ul>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // till.html?outlet=NANAK
+    const outlet = (new URLSearchParams(location.search).get('outlet') || 'NANAK').toUpperCase();
+    document.getElementById('title').textContent = `Till ${outlet}`;
+    const socket = io();
+    async function load() {
+      const res = await fetch(`/api/v1/outlets/${outlet}/menu`);
+      if (!res.ok) return;
+      document.getElementById('menu').replaceChildren(...(await res.json()).map((o) => {
+        const li = document.createElement('li');
+        li.textContent = `${o.itemCode} ${o.item.name} Rs ${Number(o.price)}${o.soldOut ? ' - SOLD OUT' : ''}`;
+        return li;
+      }));
+    }
+    socket.on('connect', () => socket.emit('join_station', outlet, load));
+    socket.on('stock', load);
+  </script>
+</body>
+</html>
