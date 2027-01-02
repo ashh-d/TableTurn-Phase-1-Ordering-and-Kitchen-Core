@@ -7,17 +7,47 @@
   <script src="/socket.io/socket.io.js"></script>
   <script>
     // kitchen.html?outlet=NANAK&station=Chinese
+    // kitchen.html?outlet=NANAK&station=Chinese
     const q = new URLSearchParams(location.search);
-    const room = `${(q.get('outlet') || 'NANAK').toUpperCase()}:${q.get('station') || 'Chinese'}`;
-    document.getElementById('title').textContent = 'Kitchen ' + room;
+    const outlet = (q.get('outlet') || 'NANAK').toUpperCase();
+    const station = q.get('station') || 'Chinese';
+    const title = document.getElementById('title');
+    const tickets = new Map();
+    const closed = new Set();
     const socket = io();
-    socket.on('connect', () => socket.emit('join_station', room));
-    socket.on('new-ticket', (o) => {
-      const div = document.createElement('p');
-      div.textContent = `${o.source} ${o.id.slice(0, 8)}: ` +
-        o.lines.map((l) => [l.qty + 'x', l.name, l.portion, l.choice].filter(Boolean).join(' ')).join(', ');
-      document.getElementById('orders').appendChild(div);
-    });
+
+    function render(state) {
+      title.textContent = `Kitchen ${outlet}:${station}${state ? ' - ' + state : ''}`;
+      document.getElementById('orders').replaceChildren(...[...tickets.values()]
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .map((t) => {
+          const p = document.createElement('p');
+          p.textContent = `${t.source} ${t.id.slice(0, 8)}: ` +
+            t.lines.map((l) => [l.qty + 'x', l.name, l.portion, l.choice].filter(Boolean).join(' ')).join(', ');
+          return p;
+        }));
+    }
+
+    async function sync() {
+      const before = [...tickets.keys()];
+      try {
+        const res = await fetch(`/api/v1/kitchen/tickets?${new URLSearchParams({ outlet, station })}`);
+        if (!res.ok) throw new Error(res.status);
+        const open = await res.json();
+        before.forEach((id) => tickets.delete(id)); // drop ones closed while offline
+        open.filter((t) => !closed.has(t.id)).forEach((t) => tickets.set(t.id, t));
+        render();
+      } catch {
+        render('reload failed, retrying');
+        setTimeout(sync, 3000);
+      }
+    }
+
+    // join first, then load, so nothing falls in between
+    socket.on('connect', () => socket.emit('join_station', `${outlet}:${station}`, sync));
+    socket.on('disconnect', () => render('OFFLINE'));
+    socket.on('new-ticket', (t) => { tickets.set(t.id, t); render(); });
+    socket.on('ticket-closed', (id) => { closed.add(id); tickets.delete(id); render(); });
   </script>
 </body>
 </html>
