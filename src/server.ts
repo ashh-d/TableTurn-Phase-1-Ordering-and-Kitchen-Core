@@ -4,6 +4,7 @@ import path from 'path';
 import { Server } from 'socket.io';
 import { OrderSource, OrderStatus, Prisma } from '@prisma/client';
 import { db } from './db';
+import { canUseOutlet, login, requireStaff } from './auth';
 
 const app = express();
 const server = http.createServer(app);
@@ -60,11 +61,19 @@ app.get('/api/v1/outlets/:outlet/menu', async (req, res) => {
   res.json(offers.filter((o) => inSlot(o.slot)));
 });
 
+app.post('/api/v1/auth/login', login);
+
 app.post('/api/v1/orders', async (req, res) => {
   const { source, outlet, items } = req.body ?? {};
   const bad = (error: string) => { res.status(400).json({ error }); };
   if (!Object.values(OrderSource).includes(source)) return bad(`source must be one of ${Object.values(OrderSource)}`);
   if (typeof outlet !== 'string' || !Array.isArray(items) || !items.length) return bad('outlet and items are required');
+
+  if (source !== 'TABLE_QR') { // table QR is the only guest source
+    const user = await requireStaff(req, res, ['ADMINISTRATOR', 'SITE_MANAGER', 'COUNTER', 'CASHIER']);
+    if (!user) return;
+    if (!canUseOutlet(user, outlet)) { res.status(404).json({ error: 'Outlet not found' }); return; }
+  }
 
   const lines = [];
   let total = new Prisma.Decimal(0);
@@ -95,11 +104,13 @@ app.get('/api/v1/orders/:id', async (req, res) => {
 });
 
 app.post('/api/v1/orders/:id/status', async (req, res) => {
+  const user = await requireStaff(req, res, ['ADMINISTRATOR', 'SITE_MANAGER', 'COUNTER']);
+  if (!user) return;
   const id = String(req.params.id);
   const to = req.body?.status as OrderStatus;
   const from = Object.values(OrderStatus).filter((s) => NEXT[s].includes(to));
   const order = await db.order.findUnique({ where: { id } });
-  if (!order) { res.status(404).json({ error: 'Order not found' }); return; }
+  if (!order || !canUseOutlet(user, order.outlet)) { res.status(404).json({ error: 'Order not found' }); return; }
   const { count } = await db.order.updateMany({ where: { id, status: { in: from } }, data: { status: to } });
   if (!count) { res.status(409).json({ error: `Cannot change ${order.status} to ${to}` }); return; }
   if (!OPEN.includes(to)) io.emit('ticket-closed', id);

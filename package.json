@@ -5,13 +5,15 @@
   "scripts": {
     "build": "prisma generate && tsc",
     "import": "node dist/import.js",
-    "start": "prisma migrate deploy && node dist/import.js && node dist/server.js"
+    "start": "prisma migrate deploy && node dist/import.js && node dist/seed.js && node dist/server.js"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "argon2": "^0.45.3",
     "csv-parse": "^7.0.3",
     "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3",
     "prisma": "^7.10.1",
     "socket.io": "^4.8.4"
   },
@@ -19,8 +21,9 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "typescript": "^7.1.2",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12"
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   }
 }

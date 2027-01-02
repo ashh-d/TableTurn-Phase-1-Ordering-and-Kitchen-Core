@@ -10,3 +10,5 @@ Rs 40 (others 40). Should they be Rs 150 and Rs 50?
 **Risk:** Low to change. If left unconfirmed, orders keep the price they were placed at, even if it was wrong.
 
 Also please confirm: the file has no choices or portions columns. Are there any to load?
+
+Update 2 Jan 2027: blank-price rows are no longer loaded with assumed prices; they are held off sale until answered (this replaces the D08 assumption for now). Please confirm each blank price, including P370.
