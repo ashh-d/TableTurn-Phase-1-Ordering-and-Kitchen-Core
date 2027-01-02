@@ -12,7 +12,7 @@ On Render, add `menu.csv` as a Secret File and set `MENU_FILE=/etc/secrets/menu.
 
 ## Order
     curl -X POST localhost:3000/api/v1/orders -H 'content-type: application/json' \
-      -d '{"source":"COUNTER","outlet":"NANAK","items":[{"code":"P333","qty":1},{"code":"P316","qty":2}]}'
+      -d '{"source":"TABLE_QR","outlet":"NANAK","items":[{"code":"P333","qty":1},{"code":"P316","qty":2}]}'
 Sources: COUNTER, CAPTAIN, TABLE_QR, ORDER_DESK. Expected total: 250.
 Status: `POST /api/v1/orders/:id/status` with `{"status":"PREPARING"}`, then READY, SERVED.
 
@@ -20,4 +20,5 @@ Status: `POST /api/v1/orders/:id/status` with `{"status":"PREPARING"}`, then REA
 New > Blueprint > select this repo (uses `render.yaml`).
 
 ## Not done yet
-No login/roles on these endpoints. Do not use with real data.
+Staff login: `POST /api/v1/auth/login`, then `Authorization: Bearer <token>`. Needs `AUTH_SECRET`; `SEED_PASSWORD` creates test logins.
+Kitchen reads and sockets still have no login. Do not use with real data.

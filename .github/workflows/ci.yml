@@ -14,7 +14,11 @@ jobs:
       - name: Order total is calculated on the server
         run: |
           curl -fsS http://localhost:3000/api/v1/orders -H 'content-type: application/json' \
-            -d '{"source":"COUNTER","outlet":"NANAK","total":1,"items":[{"code":"P333","qty":1},{"code":"P316","qty":2}]}' \
+            -d '{"source":"TABLE_QR","outlet":"NANAK","total":1,"items":[{"code":"P333","qty":1},{"code":"P316","qty":2}]}' \
             | tee /dev/stderr | grep -q '"total":250'
+      - name: Status change needs a login
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/v1/orders/x/status -H 'content-type: application/json' -d '{"status":"PREPARING"}')
+          test "$code" = 401
       - if: failure()
         run: docker compose logs

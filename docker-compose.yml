@@ -8,5 +8,7 @@ services:
     ports: ["3000:3000"]
     environment:
       DATABASE_URL: postgresql://postgres:dev@db:5432/tableturn
+      AUTH_SECRET: local-dev-only
+      SEED_PASSWORD: local-dev-only
       MENU_FILE: ${MENU_FILE:-data/menu.sample.csv}
     depends_on: { db: { condition: service_healthy } }

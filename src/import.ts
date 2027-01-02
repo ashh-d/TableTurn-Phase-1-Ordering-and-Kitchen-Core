@@ -8,7 +8,6 @@ const COLUMNS = {
   name: ['item', 'name', 'item name'], price: ['price'], veg: ['veg', 'veg/non-veg'], slot: ['slot', 'time slot'],
   active: ['active', 'status'], choices: ['choices'], portions: ['portions', 'portion'],
 };
-const BLANK_PRICES: Record<string, string> = { P343: '140', P370: '80', P376: '40' }; // decision D08
 // counter names and codes used in the client file
 const STATIONS: Record<string, string> = {
   'north indian': 'North Indian', ni: 'North Indian', 'south indian': 'South Indian', si: 'South Indian',
@@ -30,6 +29,7 @@ async function main() {
   const missing = ['code', 'outlet', 'station', 'name', 'price', 'slot'].filter((k) => !col[k]);
   if (missing.length) throw new Error(`Missing columns ${missing}; file has: ${headers}`);
 
+  let held = 0;
   const seen = new Map<string, string>();
   const report = ['row,code,outlet,result,note'];
   for (const [i, row] of rows.entries()) {
@@ -37,8 +37,15 @@ async function main() {
     const code = get('code');
     const outlet = get('outlet').toUpperCase();
     // accepts 110, "Rs 110", "40/-", "140 incl GST"
-    const price = Number((get('price') || BLANK_PRICES[code] || '').match(/\d+(\.\d+)?/)?.[0]);
+    const price = Number(get('price').match(/\d+(\.\d+)?/)?.[0]);
     const station = STATIONS[get('station').toLowerCase()];
+    // no unconfirmed prices: keep the item off sale until the client answers (CR-002)
+    if (code && outlet && !get('price')) {
+      await db.menuOffer.updateMany({ where: { itemCode: code, outlet }, data: { active: false } });
+      report.push([i + 2, code, outlet, 'held', 'blank price, awaiting CR-002'].join(','));
+      held++;
+      continue;
+    }
     if (!code || !outlet || !station || !(price > 0)) throw new Error(`Bad data on row ${i + 2}`);
 
     const data = {
@@ -53,7 +60,7 @@ async function main() {
     const key = `${code}|${outlet}`;
     const value = JSON.stringify([get('name'), data]);
     if (seen.has(key) && seen.get(key) !== value) throw new Error(`Conflicting duplicate ${key} on row ${i + 2}`);
-    const notes = [!get('price') && 'blank price filled (D08)', !get('slot') && 'blank slot = All day (D14)', !data.active && 'inactive'];
+    const notes = [!get('slot') && 'blank slot = All day (D14)', !data.active && 'inactive'];
     report.push([i + 2, code, outlet, seen.has(key) ? 'duplicate skipped' : 'loaded', notes.filter(Boolean).join('; ')].join(','));
     if (seen.has(key)) continue;
     seen.set(key, value);
@@ -66,7 +73,7 @@ async function main() {
     });
   }
   fs.writeFileSync(process.env.MENU_REPORT ?? 'menu-row-report.csv', report.join('\n') + '\n');
-  console.log(`${rows.length} rows: ${seen.size} loaded, ${rows.length - seen.size} duplicates skipped`);
+  console.log(`${rows.length} rows: ${seen.size} loaded, ${held} held, ${rows.length - seen.size - held} duplicates skipped`);
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => db.$disconnect());
